@@ -1,0 +1,12 @@
+{
+  "Modules": [
+    {
+      "name": "teleport",
+      "url": "https://raw.githubusercontent.com/1111113f/Door/refs/heads/main/modules/teleport.lua"
+    },
+    {
+      "name": "kill",
+      "url": "https://raw.githubusercontent.com/1111113f/Door/refs/heads/main/modules/kill.lua"
+    }
+  ]
+}
