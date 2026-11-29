@@ -2,7 +2,7 @@
   "Modules": [
     {
       "name": "teleport",
-      "url": "https://raw.githubusercontent.com/1111113f/Door/refs/heads/main/modules/teleport.lua"
+      "url": "https://raw.githubusercontent.com/1111113f/Shift-end-delete/refs/heads/main/Short"
     },
     {
       "name": "kill",
