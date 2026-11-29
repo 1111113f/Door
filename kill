@@ -1,1 +1,329 @@
+-- LocalScript в StarterPlayerScripts
+local Players           = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService  = game:GetService("UserInputService")
 
+local LocalPlayer = Players.LocalPlayer
+local AdminRemote = ReplicatedStorage:WaitForChild("AdminRemoteSync")
+
+local TOGGLE_KEY = Enum.KeyCode.RightShift
+
+-- Палитра: терминал, без скруглений
+local C = {
+    bg     = Color3.fromRGB(18, 18, 18),
+    panel  = Color3.fromRGB(26, 26, 26),
+    header = Color3.fromRGB(12, 12, 12),
+    border = Color3.fromRGB(55, 55, 55),
+    text   = Color3.fromRGB(220, 220, 220),
+    dim    = Color3.fromRGB(130, 130, 130),
+    accent = Color3.fromRGB(190, 60, 60),
+    hover  = Color3.fromRGB(45, 45, 45),
+    select = Color3.fromRGB(55, 100, 55),
+    row    = Color3.fromRGB(30, 30, 30),
+}
+
+local function new(cls, props)
+    local o = Instance.new(cls)
+    for k, v in pairs(props) do o[k] = v end
+    return o
+end
+
+local function btn(parent, text, size, pos, color)
+    local b = new("TextButton", {
+        Parent = parent, Size = size, Position = pos,
+        BackgroundColor3 = C.row, BorderSizePixel = 1,
+        BorderColor3 = C.border, Text = text,
+        TextColor3 = color or C.text, TextSize = 13,
+        Font = Enum.Font.Code, AutoButtonColor = false,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    })
+    b.MouseEnter:Connect(function() b.BackgroundColor3 = C.hover end)
+    b.MouseLeave:Connect(function()
+        if not b:GetAttribute("selected") then b.BackgroundColor3 = C.row end
+    end)
+    return b
+end
+
+-- ============ ScreenGui ============
+local gui = new("ScreenGui", {
+    Name = "AdminPanel",
+    ResetOnSpawn = false,
+    ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+    DisplayOrder = 100,
+    Parent = LocalPlayer:WaitForChild("PlayerGui"),
+})
+gui.Enabled = false
+
+local main = new("Frame", {
+    Name = "Main",
+    Size = UDim2.fromOffset(720, 460),
+    Position = UDim2.new(0.5, 0, 0.5, 0),
+    AnchorPoint = Vector2.new(0.5, 0.5),
+    BackgroundColor3 = C.bg,
+    BorderSizePixel = 1,
+    BorderColor3 = C.border,
+    Active = true,
+    Parent = gui,
+})
+
+-- Header
+local header = new("Frame", {
+    Size = UDim2.new(1, 0, 0, 28),
+    BackgroundColor3 = C.header,
+    BorderSizePixel = 0,
+    Parent = main,
+})
+new("Frame", { -- линия снизу header
+    Size = UDim2.new(1, 0, 0, 1),
+    Position = UDim2.new(0, 0, 1, -1),
+    BackgroundColor3 = C.border, BorderSizePixel = 0,
+    Parent = header,
+})
+new("TextLabel", {
+    Size = UDim2.new(1, -40, 1, 0), Position = UDim2.fromOffset(10, 0),
+    BackgroundTransparency = 1, Text = "ADMIN CONSOLE  //  "..LocalPlayer.Name,
+    TextColor3 = C.text, TextSize = 13, Font = Enum.Font.Code,
+    TextXAlignment = Enum.TextXAlignment.Left, Parent = header,
+})
+local closeBtn = new("TextButton", {
+    Size = UDim2.fromOffset(28, 28), Position = UDim2.new(1, -28, 0, 0),
+    BackgroundColor3 = C.header, Text = "X",
+    TextColor3 = C.accent, TextSize = 14, Font = Enum.Font.Code,
+    AutoButtonColor = false, BorderSizePixel = 0, Parent = header,
+})
+closeBtn.MouseEnter:Connect(function() closeBtn.BackgroundColor3 = C.hover end)
+closeBtn.MouseLeave:Connect(function() closeBtn.BackgroundColor3 = C.header end)
+closeBtn.MouseButton1Click:Connect(function() gui.Enabled = false end)
+
+-- Левая панель: TARGETS
+local leftFrame = new("Frame", {
+    Size = UDim2.new(0.5, -8, 1, -28 - 8 - 32),
+    Position = UDim2.fromOffset(4, 32),
+    BackgroundColor3 = C.panel, BorderSizePixel = 1,
+    BorderColor3 = C.border, Parent = main,
+})
+new("TextLabel", {
+    Size = UDim2.new(1, 0, 0, 24), BackgroundColor3 = C.header,
+    BorderSizePixel = 0, Text = " TARGETS",
+    TextColor3 = C.dim, TextSize = 12, Font = Enum.Font.Code,
+    TextXAlignment = Enum.TextXAlignment.Left, Parent = leftFrame,
+})
+local refreshTargets = new("TextButton", {
+    Size = UDim2.fromOffset(70, 20), Position = UDim2.new(1, -74, 0, 2),
+    BackgroundColor3 = C.row, Text = "REFRESH",
+    TextColor3 = C.text, TextSize = 11, Font = Enum.Font.Code,
+    AutoButtonColor = false, BorderSizePixel = 1, BorderColor3 = C.border,
+    Parent = leftFrame,
+})
+refreshTargets.MouseEnter:Connect(function() refreshTargets.BackgroundColor3 = C.hover end)
+refreshTargets.MouseLeave:Connect(function() refreshTargets.BackgroundColor3 = C.row end)
+
+local targetsScroll = new("ScrollingFrame", {
+    Size = UDim2.new(1, -8, 1, -32), Position = UDim2.fromOffset(4, 28),
+    BackgroundTransparency = 1, BorderSizePixel = 0,
+    ScrollBarThickness = 4, ScrollBarImageColor3 = C.border,
+    CanvasSize = UDim2.new(0, 0, 0, 0),
+    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    Parent = leftFrame,
+})
+new("UIListLayout", { Padding = UDim.new(0, 2), Parent = targetsScroll })
+
+-- Правая панель: MODULES
+local rightFrame = new("Frame", {
+    Size = UDim2.new(0.5, -8, 1, -28 - 8 - 32),
+    Position = UDim2.new(0.5, 4, 0, 32),
+    BackgroundColor3 = C.panel, BorderSizePixel = 1,
+    BorderColor3 = C.border, Parent = main,
+})
+new("TextLabel", {
+    Size = UDim2.new(1, 0, 0, 24), BackgroundColor3 = C.header,
+    BorderSizePixel = 0, Text = " MODULES",
+    TextColor3 = C.dim, TextSize = 12, Font = Enum.Font.Code,
+    TextXAlignment = Enum.TextXAlignment.Left, Parent = rightFrame,
+})
+local refreshModules = new("TextButton", {
+    Size = UDim2.fromOffset(70, 20), Position = UDim2.new(1, -74, 0, 2),
+    BackgroundColor3 = C.row, Text = "RELOAD",
+    TextColor3 = C.text, TextSize = 11, Font = Enum.Font.Code,
+    AutoButtonColor = false, BorderSizePixel = 1, BorderColor3 = C.border,
+    Parent = rightFrame,
+})
+refreshModules.MouseEnter:Connect(function() refreshModules.BackgroundColor3 = C.hover end)
+refreshModules.MouseLeave:Connect(function() refreshModules.BackgroundColor3 = C.row end)
+
+local modulesScroll = new("ScrollingFrame", {
+    Size = UDim2.new(1, -8, 1, -32), Position = UDim2.fromOffset(4, 28),
+    BackgroundTransparency = 1, BorderSizePixel = 0,
+    ScrollBarThickness = 4, ScrollBarImageColor3 = C.border,
+    CanvasSize = UDim2.new(0, 0, 0, 0),
+    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    Parent = rightFrame,
+})
+new("UIListLayout", { Padding = UDim.new(0, 2), Parent = modulesScroll })
+
+-- Нижняя панель: SELECTED + KICK + STATUS
+local bottom = new("Frame", {
+    Size = UDim2.new(1, -8, 0, 28), Position = UDim2.new(0, 4, 1, -32),
+    BackgroundColor3 = C.panel, BorderSizePixel = 1,
+    BorderColor3 = C.border, Parent = main,
+})
+local selectedLbl = new("TextLabel", {
+    Size = UDim2.new(0, 320, 1, 0), Position = UDim2.fromOffset(8, 0),
+    BackgroundTransparency = 1, Text = "SELECTED: (none)",
+    TextColor3 = C.text, TextSize = 13, Font = Enum.Font.Code,
+    TextXAlignment = Enum.TextXAlignment.Left, Parent = bottom,
+})
+local kickBtn = new("TextButton", {
+    Size = UDim2.fromOffset(80, 22), Position = UDim2.new(1, -240, 0, 3),
+    BackgroundColor3 = C.row, Text = "KICK",
+    TextColor3 = C.accent, TextSize = 12, Font = Enum.Font.Code,
+    AutoButtonColor = false, BorderSizePixel = 1, BorderColor3 = C.border,
+    Parent = bottom,
+})
+kickBtn.MouseEnter:Connect(function() kickBtn.BackgroundColor3 = C.hover end)
+kickBtn.MouseLeave:Connect(function() kickBtn.BackgroundColor3 = C.row end)
+local statusLbl = new("TextLabel", {
+    Size = UDim2.new(0, 150, 1, 0), Position = UDim2.new(1, -156, 0, 0),
+    BackgroundTransparency = 1, Text = "",
+    TextColor3 = C.dim, TextSize = 11, Font = Enum.Font.Code,
+    TextXAlignment = Enum.TextXAlignment.Right, Parent = bottom,
+})
+
+-- ============ ЛОГИКА ============
+local selectedTarget = nil
+local lastModules = {}
+
+local function setStatus(text)
+    statusLbl.Text = text
+    task.delay(3, function()
+        if statusLbl.Text == text then statusLbl.Text = "" end
+    end)
+end
+
+local function setSelectedTarget(playerName)
+    selectedTarget = playerName
+    selectedLbl.Text = "SELECTED: " .. (playerName or "(none)")
+end
+
+local function rebuildTargets(names)
+    for _, ch in ipairs(targetsScroll:GetChildren()) do
+        if ch:IsA("TextButton") then ch:Destroy() end
+    end
+    if #names == 0 then
+        local l = new("TextLabel", {
+            Size = UDim2.new(1, 0, 0, 24), BackgroundTransparency = 1,
+            Text = "  (empty)", TextColor3 = C.dim, TextSize = 12,
+            Font = Enum.Font.Code, TextXAlignment = Enum.TextXAlignment.Left,
+            Parent = targetsScroll,
+        })
+        return
+    end
+    for _, name in ipairs(names) do
+        local b = btn(targetsScroll, "  " .. name, UDim2.new(1, 0, 0, 22), UDim2.new())
+        b:SetAttribute("selected", false)
+        b.MouseButton1Click:Connect(function()
+            for _, sib in ipairs(targetsScroll:GetChildren()) do
+                if sib:IsA("TextButton") then
+                    sib:SetAttribute("selected", false)
+                    sib.BackgroundColor3 = C.row
+                end
+            end
+            b:SetAttribute("selected", true)
+            b.BackgroundColor3 = C.select
+            setSelectedTarget(name)
+        end)
+    end
+end
+
+local function rebuildModules(modules)
+    lastModules = modules or {}
+    for _, ch in ipairs(modulesScroll:GetChildren()) do
+        if ch:IsA("TextButton") then ch:Destroy() end
+    end
+    if #lastModules == 0 then
+        new("TextLabel", {
+            Size = UDim2.new(1, 0, 0, 24), BackgroundTransparency = 1,
+            Text = "  (no access / empty)", TextColor3 = C.dim,
+            TextSize = 12, Font = Enum.Font.Code,
+            TextXAlignment = Enum.TextXAlignment.Left, Parent = modulesScroll,
+        })
+        return
+    end
+    for _, m in ipairs(lastModules) do
+        local b = btn(modulesScroll, "  " .. m.name, UDim2.new(1, 0, 0, 22), UDim2.new())
+        b.MouseButton1Click:Connect(function()
+            if not selectedTarget then
+                setStatus("no target selected")
+                return
+            end
+            AdminRemote:FireServer("LoadModule", { m.name, selectedTarget })
+            setStatus("sent: "..m.name.." → "..selectedTarget)
+        end)
+    end
+end
+
+local function refreshTargetsList()
+    local names = {}
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer then table.insert(names, p.Name) end
+    end
+    table.sort(names)
+    rebuildTargets(names)
+end
+
+refreshTargets.MouseButton1Click:Connect(function()
+    AdminRemote:FireServer("GetTargets")
+    refreshTargetsList()
+end)
+refreshModules.MouseButton1Click:Connect(function()
+    AdminRemote:FireServer("GetModules")
+end)
+
+kickBtn.MouseButton1Click:Connect(function()
+    if not selectedTarget then
+        setStatus("no target selected")
+        return
+    end
+    AdminRemote:FireServer("Kick", { selectedTarget })
+    setStatus("kick → "..selectedTarget)
+end)
+
+-- Ответы с сервера
+AdminRemote.OnClientEvent:Connect(function(action, data)
+    if action == "ModulesList" then
+        rebuildModules(data)
+    elseif action == "TargetsList" then
+        rebuildTargets(data)
+    elseif action == "Log" then
+        setStatus(data)
+    end
+end)
+
+-- Автообновление списка при заходе/выходе
+Players.PlayerAdded:Connect(refreshTargetsList)
+Players.PlayerRemoving:Connect(function(p)
+    if selectedTarget == p.Name then setSelectedTarget(nil) end
+    refreshTargetsList()
+end)
+
+-- ============ TOGGLE ============
+UserInputService.InputBegan:Connect(function(input, gpe)
+    if gpe then return end
+    if input.KeyCode == TOGGLE_KEY then
+        gui.Enabled = not gui.Enabled
+        if gui.Enabled then
+            refreshTargetsList()
+            AdminRemote:FireServer("GetModules")
+            if selectedTarget then setSelectedTarget(selectedTarget) end
+        end
+    end
+end)
+
+-- Первичная подгрузка на всякий случай
+task.spawn(function()
+    task.wait(1)
+    refreshTargetsList()
+    AdminRemote:FireServer("GetModules")
+end)
+
+print("[AdminPanel] Ready. Toggle: "..TOGGLE_KEY.Name)
